@@ -2,7 +2,14 @@ name: Android Agent CI
 
 on:
   push:
-    branches: [main]
+    paths:
+      - 'gradlew'
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle'
+      - 'build.gradle.kts'
+      - 'settings.gradle'
+      - 'settings.gradle.kts'
   workflow_dispatch:
 
 permissions:
