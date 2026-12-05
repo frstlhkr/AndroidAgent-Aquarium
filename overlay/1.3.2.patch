@@ -1,0 +1,146 @@
+diff -ru /tmp/aa/src-orig/README.md /tmp/aa/src/README.md
+--- a/README.md	2026-12-04 21:31:02.000000000 +0000
++++ b/README.md	2026-12-05 21:20:36.545655049 +0000
+@@ -2,7 +2,7 @@
+ 
+ An autonomous AI agent platform for Android. It connects to many LLM providers, routes each task to a suitable model with automatic failover, and runs a tool-using agent engine. Tools include an on-device Linux sandbox, remote Linux servers, skills, plugins, MCP, files and voice.
+ 
+-**Version 1.3.1** (see [docs/CHANGELOG.md](docs/CHANGELOG.md)) · 15 Gradle modules · Kotlin + Jetpack Compose (Material 3) · minSdk 26 / targetSdk 34 · ARM64-ready (native sandbox libraries for arm64-v8a, armeabi-v7a, x86_64)
++**Version 1.3.2** (see [docs/CHANGELOG.md](docs/CHANGELOG.md)) · 15 Gradle modules · Kotlin + Jetpack Compose (Material 3) · minSdk 26 / targetSdk 34 · ARM64-ready (native sandbox libraries for arm64-v8a, armeabi-v7a, x86_64)
+ 
+ > **Build verification:** the 1.3.0 baseline documented 184 automated JVM + Robolectric tests. Version 1.3.1 adds a GitHub Actions workflow that reruns the full Gradle test suite and assembles a debug APK on every push and pull request. Physical-device verification is still required, especially for the proot sandbox and remote-server integrations. See [docs/CHECKLIST.md](docs/CHECKLIST.md).
+ 
+diff -ru /tmp/aa/src-orig/app/build.gradle.kts /tmp/aa/src/app/build.gradle.kts
+--- a/app/build.gradle.kts	2026-12-04 21:30:12.000000000 +0000
++++ b/app/build.gradle.kts	2026-12-05 21:20:34.937655049 +0000
+@@ -15,8 +15,8 @@
+         applicationId = "com.androidagent"
+         minSdk = 26
+         targetSdk = 34
+-        versionCode = 14
+-        versionName = "1.3.1"
++        versionCode = 15
++        versionName = "1.3.2"
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+     }
+ 
+diff -ru /tmp/aa/src-orig/app/src/main/kotlin/com/androidagent/ui/AppRoot.kt /tmp/aa/src/app/src/main/kotlin/com/androidagent/ui/AppRoot.kt
+--- a/app/src/main/kotlin/com/androidagent/ui/AppRoot.kt	2026-11-08 18:51:20.000000000 +0000
++++ b/app/src/main/kotlin/com/androidagent/ui/AppRoot.kt	2026-12-05 21:20:41.877655049 +0000
+@@ -29,6 +29,7 @@
+ import androidx.compose.material.icons.outlined.Memory
+ import androidx.compose.material.icons.outlined.Widgets
+ import androidx.compose.material3.DrawerValue
++import androidx.compose.material3.HorizontalDivider
+ import androidx.compose.material3.Icon
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.ModalDrawerSheet
+@@ -44,6 +45,7 @@
+ import androidx.compose.ui.graphics.vector.ImageVector
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
+ import androidx.navigation.NavGraph.Companion.findStartDestination
+ import androidx.navigation.NavType
+ import androidx.navigation.compose.NavHost
+@@ -109,6 +111,16 @@
+     ABOUT("about", "About", Icons.Outlined.Info),
+ }
+ 
++private data class DrawerGroup(val title: String, val destinations: List<Destination>)
++
++private val DrawerGroups = listOf(
++    DrawerGroup("Chat", listOf(Destination.PLAYGROUND, Destination.CONVERSATIONS, Destination.NEW_TASK, Destination.AGENT_TASKS, Destination.PROJECTS)),
++    DrawerGroup("Models", listOf(Destination.PROVIDERS, Destination.MODELS, Destination.LOCAL_MODELS, Destination.DISCOVERY)),
++    DrawerGroup("Extensions", listOf(Destination.SKILLS, Destination.PLUGINS, Destination.MCP, Destination.CONNECTIONS)),
++    DrawerGroup("Device", listOf(Destination.SANDBOX, Destination.TERMINAL, Destination.REMOTE, Destination.FILES, Destination.MEMORY)),
++    DrawerGroup("App", listOf(Destination.USAGE, Destination.PERMISSIONS, Destination.SETTINGS, Destination.ABOUT)),
++)
++
+ @Composable
+ fun AppRoot() {
+     val nav = rememberNavController()
+@@ -140,25 +152,41 @@
+                     Spacer(Modifier.height(20.dp))
+                     Text("Android Agent", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp))
+                     Text("Autonomous AI workspace", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+-                    Spacer(Modifier.height(16.dp))
+-                    Destination.entries.forEach { d ->
+-                        val selected = when (d) {
+-                            Destination.NEW_TASK -> false
+-                            else -> currentRoute == d.route
++                    Spacer(Modifier.height(12.dp))
++                    DrawerGroups.forEachIndexed { index, group ->
++                        if (index > 0) {
++                            HorizontalDivider(
++                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
++                                color = MaterialTheme.colorScheme.outlineVariant,
++                            )
+                         }
+-                        NavigationDrawerItem(
+-                            label = { Text(d.label, style = MaterialTheme.typography.bodyMedium) },
+-                            icon = { Icon(d.icon, null) },
+-                            selected = selected,
+-                            onClick = {
+-                                scope.launch { drawer.close() }
+-                                when (d) {
+-                                    Destination.NEW_TASK -> go("agent_new")
+-                                    else -> go(d.route)
+-                                }
+-                            },
+-                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).height(48.dp),
++                        Text(
++                            group.title.uppercase(),
++                            style = MaterialTheme.typography.labelSmall,
++                            color = MaterialTheme.colorScheme.primary,
++                            fontWeight = FontWeight.SemiBold,
++                            letterSpacing = 0.8.sp,
++                            modifier = Modifier.padding(start = 28.dp, top = 6.dp, bottom = 2.dp),
+                         )
++                        group.destinations.forEach { d ->
++                            val selected = when (d) {
++                                Destination.NEW_TASK -> false
++                                else -> currentRoute == d.route
++                            }
++                            NavigationDrawerItem(
++                                label = { Text(d.label, style = MaterialTheme.typography.bodyMedium) },
++                                icon = { Icon(d.icon, null) },
++                                selected = selected,
++                                onClick = {
++                                    scope.launch { drawer.close() }
++                                    when (d) {
++                                        Destination.NEW_TASK -> go("agent_new")
++                                        else -> go(d.route)
++                                    }
++                                },
++                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).height(48.dp),
++                            )
++                        }
+                     }
+                     Spacer(Modifier.height(16.dp))
+                 }
+diff -ru /tmp/aa/src-orig/app/src/main/kotlin/com/androidagent/ui/settings/SettingsScreens.kt /tmp/aa/src/app/src/main/kotlin/com/androidagent/ui/settings/SettingsScreens.kt
+--- a/app/src/main/kotlin/com/androidagent/ui/settings/SettingsScreens.kt	2026-12-01 21:09:14.000000000 +0000
++++ b/app/src/main/kotlin/com/androidagent/ui/settings/SettingsScreens.kt	2026-12-05 21:20:37.197655049 +0000
+@@ -257,7 +257,7 @@
+ /* ----------------------------------- About ---------------------------------- */
+ 
+ private val CHECKLIST = listOf(
+-    "M1 Core architecture & UI" to "Done: 15 modules, Material 3, themes, 20-item drawer",
++    "M1 Core architecture & UI" to "Done: 15 modules, Material 3, themes, grouped drawer",
+     "M2 Providers & API testing" to "Done: OpenAI/Anthropic/Gemini, real tests, Keystore-encrypted keys",
+     "M3 Model routing & failover" to "Done: Auto/Sequential/Manual router, backoff, handoff failover",
+     "M4 Agent engine & memory" to "Done: planner, tool loop, approvals, verifier, checkpoints, memory",
+diff -ru /tmp/aa/src-orig/docs/CHANGELOG.md /tmp/aa/src/docs/CHANGELOG.md
+--- a/docs/CHANGELOG.md	2026-12-04 21:30:12.000000000 +0000
++++ b/docs/CHANGELOG.md	2026-12-05 21:20:36.049655049 +0000
+@@ -1,5 +1,9 @@
+ # Changelog
+ 
++## 1.3.2
++
++- **Grouped navigation.** The drawer is split into Chat, Models, Extensions, Device, and App. Every existing screen stays where it was. Package id is still `com.androidagent`, and versionCode is 15 so this build can install over 1.3.1 when the signing key matches.
++
+ ## 1.3.1
+ 
+ - **Aquarium cyan visual refresh.** Updated the light and dark Material 3 palettes to bright aqua, cyan and teal tones, with a matching ocean-gradient app bar.
