@@ -93,8 +93,9 @@ jobs:
           APKSHA=$("$SIGNER" verify --print-certs "$APK" | sed -n 's/.*SHA-256 digest: //p' | head -1)
           echo "keystore SHA256: $KS"
           echo "apk SHA256:      $APKSHA"
+          norm() { printf '%s' "$1" | tr -d '[:space:]:' | tr 'a-f' 'A-F'; }
           test -n "$KS"
-          test "$(echo "$KS" | tr -d '[:space:]' | tr 'a-f' 'A-F')" = "$(echo "$APKSHA" | tr -d '[:space:]' | tr 'a-f' 'A-F')"
+          test "$(norm "$KS")" = "$(norm "$APKSHA")"
       - uses: actions/upload-artifact@v4
         with:
           name: AndroidAgent-debug-apk
